@@ -30,7 +30,23 @@ For truly live data (watts, about every 10 seconds), you need a device that read
 
 **Manual:** copy `custom_components/eon_next` into `config/custom_components/` and restart.
 
-Then: **Settings → Devices & services → Add integration → E.ON Next**, and sign in with the email and password you use for the E.ON Next website or app.
+Then: **Settings → Devices & services → Add integration → E.ON Next**, and paste your API key (see below).
+
+## Getting your API key
+
+Since October 2026, E.ON Next signs customers in through Auth0, and its API no longer accepts an email and password. Instead the integration uses your account's **API key**, which starts with `sk_live_`. E.ON Next doesn't have a button for it, but you can get it from their website while signed in:
+
+1. On a computer, sign in at **https://www.eonnext.com** and open your account page.
+2. Open the browser's developer console: press **F12** (or **Ctrl+Shift+J** in Chrome/Edge, **Cmd+Option+J** on a Mac) and click the **Console** tab.
+3. Open [`tools/get_eon_api_key.js`](tools/get_eon_api_key.js) in this repo, copy all of it, paste it into the console and press **Enter**.
+   Chrome may ask you to type `allow pasting` first. That's a standard warning about pasting code; read the script first if you like, since it only talks to E.ON Next.
+4. A box shows your key. Copy it and paste it into Home Assistant.
+
+If you don't have a key yet, the script asks before creating one. E.ON Next allows **one key per account**, and creating a new one stops the old one working anywhere else it's used.
+
+Keep the key private: anyone with it can read your account data.
+
+If you set the integration up with an email and password before version 0.2.0, Home Assistant will ask for the key instead. Your sensors and history are kept.
 
 ## Options
 
@@ -44,7 +60,7 @@ Then: **Settings → Devices & services → Add integration → E.ON Next**, and
 
 - **Balance sign:** Kraken reports a signed balance. Compare it with the E.ON Next app to confirm whether positive means credit or debt on your account.
 - **Missing meters:** only active meters are added. Old meters you've had replaced won't show.
-- If E.ON Next changes your password or locks the login, Home Assistant will ask you to sign in again.
+- If your API key stops working (for example, you created a new one), Home Assistant will ask you for the new key.
 
 ## Troubleshooting
 

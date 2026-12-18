@@ -2,29 +2,28 @@
   "config": {
     "step": {
       "user": {
-        "title": "Sign in to E.ON Next",
-        "description": "Use the email and password you use for the E.ON Next website or app.",
+        "title": "Connect to E.ON Next",
+        "description": "E.ON Next no longer lets apps sign in with your email and password. Paste your account's API key (it starts with sk_live_). How to get it: {help_url}",
         "data": {
-          "email": "Email",
-          "password": "Password"
+          "api_key": "API key"
         }
       },
       "reauth_confirm": {
-        "title": "Sign in again",
-        "description": "E.ON Next rejected the saved password for {email}. Enter your current password.",
+        "title": "E.ON Next needs a new API key",
+        "description": "Paste your account's API key (it starts with sk_live_). How to get it: {help_url}",
         "data": {
-          "password": "Password"
+          "api_key": "API key"
         }
       }
     },
     "error": {
-      "invalid_auth": "E.ON Next didn't accept that email and password. Their reply: {details}",
-      "login_failed": "Login didn't work, but not because of a wrong password. E.ON Next's reply: {details}",
+      "invalid_auth": "E.ON Next didn't accept that API key. Their reply: {details}",
+      "login_failed": "Couldn't sign in to E.ON Next. Their reply: {details}",
       "no_accounts": "Signed in, but couldn't load your accounts: {details}"
     },
     "abort": {
-      "already_configured": "This E.ON Next login is already set up.",
-      "reauth_successful": "Signed in again."
+      "already_configured": "This E.ON Next account is already set up.",
+      "reauth_successful": "API key updated."
     }
   },
   "options": {

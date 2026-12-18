@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -22,12 +23,22 @@ class EonNextError(Exception):
 
 
 class EonNextAuthError(EonNextError):
-    """Bad email/password or refresh token rejected."""
+    """API key or refresh token rejected."""
 
 
 # Kraken error codes that really mean "wrong credentials / token expired"
 AUTH_CODES = {"KT-CT-1138", "KT-CT-1139", "KT-CT-1111", "KT-CT-1124", "KT-CT-1143", "KT-CT-4177"}
-USER_AGENT = "HomeAssistant-EONNext/0.1.1"
+USER_AGENT = "HomeAssistant-EONNext/0.2.0"
+API_DISABLED_CODES = {"KT-CT-11334"}
+
+
+def _redact(text: str, *secrets: str | None) -> str:
+    """The API echoes submitted input back in errors; never let secrets reach logs or UI."""
+    text = re.sub(r"got invalid value \{.*?\}", "got invalid value {redacted}", text)
+    for secret in secrets:
+        if secret:
+            text = text.replace(secret, "***")
+    return text
 
 
 @dataclass
@@ -96,10 +107,9 @@ query r($accountNumber: String!, $meterId: String!) {
 
 
 class EonNextClient:
-    def __init__(self, session: aiohttp.ClientSession, email: str, password: str) -> None:
+    def __init__(self, session: aiohttp.ClientSession, api_key: str) -> None:
         self._session = session
-        self._email = email
-        self._password = password
+        self._api_key = api_key.strip()
         self._token: str | None = None
         self._token_exp = 0.0
         self._refresh: str | None = None
@@ -118,7 +128,7 @@ class EonNextClient:
         self._refresh_exp = float(tok.get("refreshExpiresIn") or 0)
 
     async def login(self) -> None:
-        await self._obtain({"email": self._email, "password": self._password})
+        await self._obtain({"APIKey": self._api_key})
 
     async def _ensure_token(self) -> str:
         async with self._lock:
@@ -150,14 +160,17 @@ class EonNextClient:
         try:
             body = json.loads(text)
         except ValueError as err:
-            snippet = " ".join(text.split())[:200]
+            snippet = _redact(" ".join(text.split())[:200], self._api_key)
             _LOGGER.warning("E.ON Next returned non-JSON (HTTP %s): %s", resp.status, snippet)
             raise EonNextError(f"HTTP {resp.status} from E.ON Next (not JSON): {snippet}") from err
         if body.get("errors"):
-            msgs = "; ".join(e.get("message", "?") for e in body["errors"])
+            msgs = _redact("; ".join(e.get("message", "?") for e in body["errors"]),
+                           self._api_key, self._token, self._refresh)
             codes = {(e.get("extensions") or {}).get("errorCode") for e in body["errors"]}
             detail = f"{msgs} [{', '.join(c for c in codes if c) or 'no code'}]"
             _LOGGER.warning("E.ON Next API error: %s", detail)
+            if codes & API_DISABLED_CODES:
+                raise EonNextAuthError(f"API access isn't enabled for this key ({detail})")
             if codes & AUTH_CODES:
                 raise EonNextAuthError(detail)
             if not body.get("data") or not auth:
@@ -166,13 +179,18 @@ class EonNextClient:
 
     async def _get(self, path: str, params: dict[str, Any]) -> dict:
         url = f"{REST_URL}{path}"
-        for prefix in ("JWT ", ""):
-            token = await self._ensure_token()
+        token = await self._ensure_token()
+        attempts = [
+            {"auth": aiohttp.BasicAuth(self._api_key, "")},
+            {"headers": {"Authorization": f"JWT {token}"}},
+            {"headers": {"Authorization": token}},
+        ]
+        for extra in attempts:
+            headers = {"User-Agent": USER_AGENT, **extra.get("headers", {})}
             try:
                 async with asyncio.timeout(TIMEOUT):
-                    resp = await self._session.get(
-                        url, params=params,
-                        headers={"Authorization": f"{prefix}{token}", "User-Agent": USER_AGENT})
+                    resp = await self._session.get(url, params=params, headers=headers,
+                                                   auth=extra.get("auth"))
                     if resp.status in (401, 403):
                         continue
                     resp.raise_for_status()
