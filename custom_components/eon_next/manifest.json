@@ -1,0 +1,16 @@
+{
+  "domain": "eon_next",
+  "name": "E.ON Next",
+  "codeowners": [
+    "@RamboMonkey"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "recorder"
+  ],
+  "documentation": "https://github.com/RamboMonkey/ha-eon-next",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/RamboMonkey/ha-eon-next/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -1,0 +1,51 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sign in to E.ON Next",
+        "description": "Use the email and password you use for the E.ON Next website or app.",
+        "data": { "email": "Email", "password": "Password" }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "E.ON Next rejected the saved password for {email}. Enter your current password.",
+        "data": { "password": "Password" }
+      }
+    },
+    "error": {
+      "invalid_auth": "E.ON Next didn't accept that email and password.",
+      "cannot_connect": "Couldn't reach E.ON Next, or no accounts were found. Try again later."
+    },
+    "abort": {
+      "already_configured": "This E.ON Next login is already set up.",
+      "reauth_successful": "Signed in again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "E.ON Next options",
+        "data": {
+          "scan_interval": "Check for new data every (minutes)",
+          "gas_unit": "Units E.ON Next reports your gas usage in",
+          "import_statistics": "Add half-hourly history to the Energy dashboard"
+        },
+        "data_description": {
+          "gas_unit": "Most SMETS2 gas meters report m³; some SMETS1 meters report kWh. If your daily gas figures look about 11 times too high, switch to kWh."
+        }
+      }
+    }
+  },
+  "selector": {
+    "gas_unit": { "options": { "m3": "Cubic metres (m³)", "kwh": "Kilowatt-hours (kWh)" } }
+  },
+  "entity": {
+    "sensor": {
+      "latest_interval": { "name": "Latest half-hour usage" },
+      "last_day": { "name": "Last full day usage" },
+      "meter_reading": { "name": "Meter reading" },
+      "balance": { "name": "Balance" },
+      "live_power": { "name": "Live power" }
+    }
+  }
+}
