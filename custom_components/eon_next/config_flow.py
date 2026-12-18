@@ -1,4 +1,4 @@
-"""Config flow for E.ON Next: email + password, with re-auth and options."""
+"""Config flow for E.ON Next: API key, with re-auth and options."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -7,11 +7,12 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
-from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.const import CONF_API_KEY
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
-    SelectSelector, SelectSelectorConfig, SelectSelectorMode,
+    SelectSelector, SelectSelectorConfig, SelectSelectorMode, TextSelector, TextSelectorConfig,
+    TextSelectorType,
 )
 
 from .api import EonNextAuthError, EonNextClient, EonNextError
@@ -20,20 +21,26 @@ from .const import (
     GAS_UNIT_KWH, GAS_UNIT_M3, MIN_SCAN_INTERVAL,
 )
 
-CRED_SCHEMA = vol.Schema({vol.Required(CONF_EMAIL): str, vol.Required(CONF_PASSWORD): str})
+HELP_URL = "https://github.com/RamboMonkey/ha-eon-next#getting-your-api-key"
+KEY_SCHEMA = vol.Schema({
+    vol.Required(CONF_API_KEY): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+})
 
 
-async def _validate(hass, email: str, password: str) -> tuple[str | None, str | None]:
-    """Return (error, first account number)."""
-    client = EonNextClient(async_get_clientsession(hass), email, password)
+async def _validate(hass, api_key: str) -> tuple[str | None, str, str | None]:
+    """Return (error key, details, first account number)."""
+    client = EonNextClient(async_get_clientsession(hass), api_key)
     try:
         await client.login()
+    except EonNextAuthError as err:
+        return "invalid_auth", str(err), None
+    except EonNextError as err:
+        return "login_failed", str(err), None
+    try:
         accounts = await client.get_accounts()
-    except EonNextAuthError:
-        return "invalid_auth", None
-    except EonNextError:
-        return "cannot_connect", None
-    return None, accounts[0].number
+    except EonNextError as err:
+        return "no_accounts", str(err), None
+    return None, "", accounts[0].number
 
 
 class EonNextConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -41,18 +48,21 @@ class EonNextConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
+        details = ""
         if user_input is not None:
-            email = user_input[CONF_EMAIL].strip().lower()
-            await self.async_set_unique_id(email)
-            self._abort_if_unique_id_configured()
-            error, _ = await _validate(self.hass, email, user_input[CONF_PASSWORD])
+            key = user_input[CONF_API_KEY].strip()
+            error, details, account = await _validate(self.hass, key)
             if error:
                 errors["base"] = error
             else:
-                return self.async_create_entry(
-                    title=f"E.ON Next ({email})",
-                    data={CONF_EMAIL: email, CONF_PASSWORD: user_input[CONF_PASSWORD]})
-        return self.async_show_form(step_id="user", data_schema=CRED_SCHEMA, errors=errors)
+                # unique id is only claimed after a successful login
+                await self.async_set_unique_id(account)
+                self._abort_if_unique_id_configured(updates={CONF_API_KEY: key})
+                return self.async_create_entry(title=f"E.ON Next ({account})",
+                                               data={CONF_API_KEY: key})
+        return self.async_show_form(
+            step_id="user", data_schema=KEY_SCHEMA, errors=errors,
+            description_placeholders={"details": details, "help_url": HELP_URL})
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
         return await self.async_step_reauth_confirm()
@@ -60,19 +70,19 @@ class EonNextConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None
                                         ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
+        details = ""
         entry = self._get_reauth_entry()
         if user_input is not None:
-            error, _ = await _validate(self.hass, entry.data[CONF_EMAIL], user_input[CONF_PASSWORD])
+            key = user_input[CONF_API_KEY].strip()
+            error, details, _ = await _validate(self.hass, key)
             if error:
                 errors["base"] = error
             else:
-                return self.async_update_reload_and_abort(
-                    entry, data_updates={CONF_PASSWORD: user_input[CONF_PASSWORD]})
+                # replaces any old email/password data with the key
+                return self.async_update_reload_and_abort(entry, data={CONF_API_KEY: key})
         return self.async_show_form(
-            step_id="reauth_confirm",
-            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): str}),
-            description_placeholders={"email": entry.data[CONF_EMAIL]},
-            errors=errors)
+            step_id="reauth_confirm", data_schema=KEY_SCHEMA, errors=errors,
+            description_placeholders={"details": details, "help_url": HELP_URL})
 
     @staticmethod
     @callback

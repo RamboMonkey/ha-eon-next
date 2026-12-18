@@ -2,23 +2,28 @@
   "config": {
     "step": {
       "user": {
-        "title": "Sign in to E.ON Next",
-        "description": "Use the email and password you use for the E.ON Next website or app.",
-        "data": { "email": "Email", "password": "Password" }
+        "title": "Connect to E.ON Next",
+        "description": "E.ON Next no longer lets apps sign in with your email and password. Paste your account's API key (it starts with sk_live_). How to get it: {help_url}",
+        "data": {
+          "api_key": "API key"
+        }
       },
       "reauth_confirm": {
-        "title": "Sign in again",
-        "description": "E.ON Next rejected the saved password for {email}. Enter your current password.",
-        "data": { "password": "Password" }
+        "title": "E.ON Next needs a new API key",
+        "description": "Paste your account's API key (it starts with sk_live_). How to get it: {help_url}",
+        "data": {
+          "api_key": "API key"
+        }
       }
     },
     "error": {
-      "invalid_auth": "E.ON Next didn't accept that email and password.",
-      "cannot_connect": "Couldn't reach E.ON Next, or no accounts were found. Try again later."
+      "invalid_auth": "E.ON Next didn't accept that API key. Their reply: {details}",
+      "login_failed": "Couldn't sign in to E.ON Next. Their reply: {details}",
+      "no_accounts": "Signed in, but couldn't load your accounts: {details}"
     },
     "abort": {
-      "already_configured": "This E.ON Next login is already set up.",
-      "reauth_successful": "Signed in again."
+      "already_configured": "This E.ON Next account is already set up.",
+      "reauth_successful": "API key updated."
     }
   },
   "options": {
@@ -31,21 +36,36 @@
           "import_statistics": "Add half-hourly history to the Energy dashboard"
         },
         "data_description": {
-          "gas_unit": "Most SMETS2 gas meters report m³; some SMETS1 meters report kWh. If your daily gas figures look about 11 times too high, switch to kWh."
+          "gas_unit": "Most SMETS2 gas meters report m\u00b3; some SMETS1 meters report kWh. If your daily gas figures look about 11 times too high, switch to kWh."
         }
       }
     }
   },
   "selector": {
-    "gas_unit": { "options": { "m3": "Cubic metres (m³)", "kwh": "Kilowatt-hours (kWh)" } }
+    "gas_unit": {
+      "options": {
+        "m3": "Cubic metres (m\u00b3)",
+        "kwh": "Kilowatt-hours (kWh)"
+      }
+    }
   },
   "entity": {
     "sensor": {
-      "latest_interval": { "name": "Latest half-hour usage" },
-      "last_day": { "name": "Last full day usage" },
-      "meter_reading": { "name": "Meter reading" },
-      "balance": { "name": "Balance" },
-      "live_power": { "name": "Live power" }
+      "latest_interval": {
+        "name": "Latest half-hour usage"
+      },
+      "last_day": {
+        "name": "Last full day usage"
+      },
+      "meter_reading": {
+        "name": "Meter reading"
+      },
+      "balance": {
+        "name": "Balance"
+      },
+      "live_power": {
+        "name": "Live power"
+      }
     }
   }
 }

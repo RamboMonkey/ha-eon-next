@@ -5,7 +5,7 @@ import logging
 from dataclasses import dataclass
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, Platform
+from homeassistant.const import CONF_API_KEY, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -28,8 +28,10 @@ type EonNextConfigEntry = ConfigEntry[EonNextData]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: EonNextConfigEntry) -> bool:
-    client = EonNextClient(async_get_clientsession(hass),
-                           entry.data[CONF_EMAIL], entry.data[CONF_PASSWORD])
+    if CONF_API_KEY not in entry.data:
+        # set up with email/password before E.ON Next's Auth0 change: ask for an API key
+        raise ConfigEntryAuthFailed("E.ON Next now needs an API key instead of a password")
+    client = EonNextClient(async_get_clientsession(hass), entry.data[CONF_API_KEY])
     try:
         await client.login()
         accounts = await client.get_accounts()
